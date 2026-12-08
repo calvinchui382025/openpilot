@@ -1,3 +1,4 @@
+import math
 import time
 import pyray as rl
 from dataclasses import dataclass
@@ -44,6 +45,16 @@ class Alert:
   text2: str = ""
   size: int = 0
   status: int = 0
+  alert_type: str = ""
+
+
+def _alert_background_color(alert: Alert, now: float) -> rl.Color:
+  color = ALERT_COLORS.get(alert.status, ALERT_COLORS[AlertStatus.normal])
+  if alert.alert_type != "steerFaultWarning/warning":
+    return color
+
+  brightness = 0.775 + 0.225 * math.cos(2 * math.pi * now)
+  return rl.Color(round(color.r * brightness), round(color.g * brightness), round(color.b * brightness), color.a)
 
 
 # Pre-defined alert instances
@@ -112,7 +123,8 @@ class AlertRenderer(Widget):
       return None
 
     # Return current alert
-    return Alert(text1=ss.alertText1, text2=ss.alertText2, size=ss.alertSize.raw, status=ss.alertStatus.raw)
+    return Alert(text1=ss.alertText1, text2=ss.alertText2, size=ss.alertSize.raw, status=ss.alertStatus.raw,
+                 alert_type=ss.alertType)
 
   def _render(self, rect: rl.Rectangle):
     alert = self.get_alert(ui_state.sm)
@@ -143,7 +155,7 @@ class AlertRenderer(Widget):
                         rect.width - ALERT_MARGIN * 2, h - ALERT_MARGIN * 2)
 
   def _draw_background(self, rect: rl.Rectangle, alert: Alert) -> None:
-    color = ALERT_COLORS.get(alert.status, ALERT_COLORS[AlertStatus.normal])
+    color = _alert_background_color(alert, time.monotonic())
 
     if alert.size != AlertSize.full:
       roundness = ALERT_BORDER_RADIUS / (min(rect.width, rect.height) / 2)

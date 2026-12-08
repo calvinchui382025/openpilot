@@ -602,7 +602,8 @@ class SelfdriveD:
     alerts_sp = self.events_sp.create_alerts(self.state_machine.current_alert_types, callback_args)
 
     self.AM.add_many(self.sm.frame, alerts + alerts_sp)
-    self.AM.process_alerts(self.sm.frame, clear_event_types)
+    clear_alert_types = {"steerFaultWarning/warning"} if CS.standstill else set()
+    self.AM.process_alerts(self.sm.frame, clear_event_types, clear_alert_types)
 
   def publish_selfdriveState(self, CS):
     # selfdriveState
