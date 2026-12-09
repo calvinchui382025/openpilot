@@ -531,6 +531,8 @@ struct CarStateIC @0xfc6241ed8877b611 {
   cruiseSpeedLimit @5 :Float32;
   cruiseSpeedLimitPredicative @6 :Float32;
   cruiseSpeedLimitPredicativeType @7 :UInt8;
+  steeringRackStatus @8 :Text;           # RS3 QFK_01 rack state
+  steeringRackStatusMonoTime @9 :UInt64; # source CAN logMonoTime, zero until received
 
   struct BatteryDetails {
     capacity @0 :Float32;

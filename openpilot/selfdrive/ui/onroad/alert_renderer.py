@@ -83,6 +83,7 @@ ALERT_CRITICAL_REBOOT = Alert(
 class AlertRenderer(Widget):
   def __init__(self):
     super().__init__()
+    self.visible_rect: rl.Rectangle | None = None
     self.font_regular: rl.Font = gui_app.font(FontWeight.NORMAL)
     self.font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
 
@@ -133,9 +134,11 @@ class AlertRenderer(Widget):
       ui_state.onroad_brightness_handle_alerts(ui_state, alert)
 
     if not alert:
+      self.visible_rect = None
       return
 
     alert_rect = self._get_alert_rect(rect, alert.size)
+    self.visible_rect = alert_rect
     self._draw_background(alert_rect, alert)
 
     text_rect = rl.Rectangle(

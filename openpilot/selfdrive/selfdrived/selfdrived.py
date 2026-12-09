@@ -7,6 +7,7 @@ import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log, custom
 from opendbc.car.structs import car
+from opendbc.car.volkswagen.values import CAR as VolkswagenCar
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
 
@@ -602,7 +603,8 @@ class SelfdriveD:
     alerts_sp = self.events_sp.create_alerts(self.state_machine.current_alert_types, callback_args)
 
     self.AM.add_many(self.sm.frame, alerts + alerts_sp)
-    clear_alert_types = {"steerFaultWarning/warning"} if CS.standstill else set()
+    clear_rack_warning = CS.standstill or self.CP.carFingerprint == VolkswagenCar.AUDI_A3_MK4
+    clear_alert_types = {"steerFaultWarning/warning"} if clear_rack_warning else set()
     self.AM.process_alerts(self.sm.frame, clear_event_types, clear_alert_types)
 
   def publish_selfdriveState(self, CS):

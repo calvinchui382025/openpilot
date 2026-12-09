@@ -4,7 +4,10 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+from __future__ import annotations
+
 import pyray as rl
+from opendbc.car.volkswagen.values import CAR as VolkswagenCar
 
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.mici.onroad.torque_bar import TorqueBar
@@ -23,6 +26,7 @@ from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 
 SLA_ACTIVE_COLOR = rl.Color(0x91, 0x9b, 0x95, 0xff)
+RACK_STATUS_COLORS = {"READY": rl.Color(91, 225, 136, 255), "ACTIVE": rl.Color(255, 96, 96, 255)}
 
 
 class HudRendererSP(HudRenderer):
@@ -127,6 +131,36 @@ class HudRendererSP(HudRenderer):
 
   def _draw_current_speed(self, rect: rl.Rectangle) -> None:
     self.speed_renderer.render(rect)
+
+  def draw_rs3_rack_status(self, rect: rl.Rectangle, alert_rect: rl.Rectangle | None) -> None:
+    if not ui_state.show_rs3_steering_status:
+      return
+    sm = ui_state.sm
+    rack = sm["carStateIC"]
+    current = sm.recv_frame["carStateIC"] >= ui_state.started_frame
+    if sm.valid["carParams"] and sm.recv_frame["carParams"] >= ui_state.started_frame:
+      if sm["carParams"].carFingerprint != VolkswagenCar.AUDI_A3_MK4:
+        return
+    elif not (current and rack.steeringRackStatusMonoTime):
+      # Only the RS3 publishes a rack timestamp. carParams may take 50s to repeat after a UI restart.
+      return
+
+    fresh = current and sm.alive["carStateIC"] and sm.valid["carStateIC"]
+    status = rack.steeringRackStatus if fresh and rack.steeringRackStatus else "UNKNOWN"
+
+    size = measure_text_cached(self._font_semi_bold, status, 28)
+    # Keep the two driving states in the same footprint as the rack switches between them.
+    width = max(size.x, measure_text_cached(self._font_semi_bold, "ACTIVE", 28).x) + 24
+    right = rect.x + rect.width - (240 if sm["driverMonitoringState"].isRHD else 20)
+    bottom = rect.y + rect.height - get_bottom_dev_ui_offset() - 18
+    badge = rl.Rectangle(right - width, bottom - 48, width, 48)
+    if alert_rect is not None and rl.check_collision_recs(badge, alert_rect):
+      badge.y = alert_rect.y - badge.height - 8
+      if badge.y < rect.y:
+        return
+    rl.draw_rectangle_rounded(badge, 0.30, 8, COLORS.BLACK_TRANSLUCENT)
+    pos = rl.Vector2(badge.x + (width - size.x) / 2, badge.y + (badge.height - size.y) / 2)
+    rl.draw_text_ex(self._font_semi_bold, status, pos, 28, 0, RACK_STATUS_COLORS.get(status, COLORS.WHITE))
 
   def _render(self, rect: rl.Rectangle) -> None:
     super()._render(rect)

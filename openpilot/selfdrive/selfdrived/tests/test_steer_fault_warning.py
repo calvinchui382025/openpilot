@@ -1,7 +1,10 @@
 import copy
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from openpilot.cereal import custom, log
 from opendbc.car.structs import car
+from opendbc.car.volkswagen.values import CAR
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.common.realtime import DT_CTRL
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager
@@ -15,6 +18,24 @@ AudibleAlert = log.SelfdriveState.AudibleAlert
 
 
 class TestSteerFaultWarning(OpenpilotTestCase):
+  def test_moving_rs3_clears_only_predictive_banner(self):
+    from openpilot.selfdrive.selfdrived.selfdrived import SelfdriveD
+    warning = copy.copy(EVENTS[EventName.steerFaultWarning][ET.WARNING])
+    warning.alert_type, warning.event_type = "steerFaultWarning/warning", ET.WARNING
+    fault = copy.copy(EVENTS[EventName.steerUnavailable][ET.IMMEDIATE_DISABLE])
+    fault.alert_type, fault.event_type = "steerUnavailable/immediateDisable", ET.IMMEDIATE_DISABLE
+    state = Mock(enabled=True, personality=log.LongitudinalPersonality.standard)
+    state.sm.frame = 1
+    state.state_machine.current_alert_types = [ET.WARNING, ET.IMMEDIATE_DISABLE]
+    state.events.create_alerts.return_value = [warning, fault]
+    state.events_sp.create_alerts.return_value = []
+    for platform in (CAR.AUDI_A3_MK4, CAR.CUPRA_BORN_MK1):
+      state.AM = AlertManager()
+      state.CP = car.CarParams(carFingerprint=platform)
+      SelfdriveD.update_alerts(state, SimpleNamespace(standstill=False))
+      assert state.AM.alerts[warning.alert_type].active(1) == (platform != CAR.AUDI_A3_MK4)
+      assert state.AM.current_alert is fault
+
   def test_predictive_warning_is_visible_without_sound_or_car_hud(self):
     alert = EVENTS[EventName.steerFaultWarning][ET.WARNING]
     assert alert.alert_text_1 == "Steering Fault May Be Imminent"

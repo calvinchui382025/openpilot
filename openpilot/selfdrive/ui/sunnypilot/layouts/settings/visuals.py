@@ -4,6 +4,7 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+from opendbc.car.volkswagen.values import CAR as VolkswagenCar
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.multilang import tr, tr_noop
@@ -37,6 +38,13 @@ class VisualsLayout(Widget):
       "TorqueBar": (
         lambda: tr("Steering Arc"),
         tr("Display steering arc on the driving screen when lateral control is enabled."),
+        None,
+      ),
+      "ShowRs3SteeringStatus": (
+        lambda: tr("Show RS3 Steering Status"),
+        tr("Show the Audi steering rack’s state in the lower-right corner. Green READY means the rack is ready for steering assistance. " +
+           "Red ACTIVE means the rack reports steering assistance is active. UNKNOWN means there is no current reading. " +
+           "The main driving display shows openpilot engagement separately."),
         None,
       ),
       "RainbowMode": (
@@ -133,6 +141,7 @@ class VisualsLayout(Widget):
     for param in self._toggle_defs:
       self._toggles[param].action_item.set_state(self._params.get_bool(param))
 
+    self._toggles["ShowRs3SteeringStatus"].set_visible(ui_state.CP is None or ui_state.CP.carFingerprint == VolkswagenCar.AUDI_A3_MK4)
     self._dev_ui_info.action_item.set_selected_button(ui_state.params.get("DevUIInfo", return_default=True))
 
     if ui_state.has_longitudinal_control:

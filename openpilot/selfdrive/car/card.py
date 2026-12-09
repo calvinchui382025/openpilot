@@ -208,6 +208,9 @@ class Car:
 
     # Update carState from CAN
     CS, CS_SP, CS_IC = self.CI.update(can_list)
+    # Compare CAN timestamps from the same clock, including during route replay.
+    if CS_IC.steeringRackStatus and (not can_list or not 0 <= can_list[-1][0] - CS_IC.steeringRackStatusMonoTime <= 200_000_000):
+      CS_IC.steeringRackStatus = ""
 
     # Update radar tracks from CAN
     RD: structs.RadarDataT | None = self.RI.update(can_list)
