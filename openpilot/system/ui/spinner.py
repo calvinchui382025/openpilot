@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
+import json
+import os
 import pyray as rl
 import select
 import sys
+from pathlib import Path
 
+from openpilot.common.hardware import PC
+from openpilot.common.hardware.hw import Paths
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.text import wrap_text
@@ -26,10 +31,24 @@ MARGIN_H = 100
 FONT_SIZE = 96
 LINE_HEIGHT = 104
 DARKGRAY = (55, 55, 55, 255)
+# Badge bounds in the approved artwork. Its illustrated progress bar is outside this region.
+RS3_BADGE_REGION = rl.Rectangle(448, 240, 768, 304)
 
 
 def clamp(value, min_value, max_value):
   return max(min(value, max_value), min_value)
+
+
+def _rs3_selected() -> bool:
+  # The build spinner can run before the native Params library is available.
+  default_root = Path(Paths.comma_home()) / "params" if PC else Path("/data/params")
+  root = Path(os.getenv("PARAMS_ROOT", default_root))
+  path = root / os.getenv("OPENPILOT_PREFIX", "d") / "CarPlatformBundle"
+  try:
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+  except (OSError, ValueError, RecursionError):
+    return False
+  return isinstance(bundle, dict) and bundle.get("name") == "Audi RS3 2026" and bundle.get("platform") == "AUDI_A3_MK4"
 
 
 class Spinner(Widget):
@@ -37,6 +56,7 @@ class Spinner(Widget):
     super().__init__()
     self._comma_texture = gui_app.texture("../../sunnypilot/selfdrive/assets/images/spinner_sunnypilot.png", TEXTURE_SIZE, TEXTURE_SIZE)
     self._spinner_texture = gui_app.texture("images/spinner_track.png", TEXTURE_SIZE, TEXTURE_SIZE, alpha_premultiply=True)
+    self._rs3_badge = gui_app.texture("../../sunnypilot/selfdrive/assets/images/audi_rs3_startup.png") if _rs3_selected() else None
     self._rotation = 0.0
     self._progress: int | None = None
     self._wrapped_lines: list[str] = []
@@ -68,11 +88,17 @@ class Spinner(Widget):
     delta_time = rl.get_frame_time()
     self._rotation = (self._rotation + DEGREES_PER_SECOND * delta_time) % 360.0
 
-    # Draw rotating spinner and static comma logo
-    rl.draw_texture_pro(self._spinner_texture, rl.Rectangle(0, 0, TEXTURE_SIZE, TEXTURE_SIZE),
-                        rl.Rectangle(center.x, center.y, TEXTURE_SIZE, TEXTURE_SIZE),
-                        spinner_origin, self._rotation, rl.WHITE)
-    rl.draw_texture_v(self._comma_texture, comma_position, rl.WHITE)
+    if self._rs3_badge is not None and self._progress is not None:
+      badge_width = PROGRESS_BAR_WIDTH * 0.9
+      badge_height = badge_width * RS3_BADGE_REGION.height / RS3_BADGE_REGION.width
+      badge_rect = rl.Rectangle(center.x - badge_width / 2, rect.height * 0.42 - badge_height / 2, badge_width, badge_height)
+      rl.draw_texture_pro(self._rs3_badge, RS3_BADGE_REGION, badge_rect, rl.Vector2(0, 0), 0, rl.WHITE)
+      y_pos = rect.height * 0.72
+    else:
+      rl.draw_texture_pro(self._spinner_texture, rl.Rectangle(0, 0, TEXTURE_SIZE, TEXTURE_SIZE),
+                          rl.Rectangle(center.x, center.y, TEXTURE_SIZE, TEXTURE_SIZE),
+                          spinner_origin, self._rotation, rl.WHITE)
+      rl.draw_texture_v(self._comma_texture, comma_position, rl.WHITE)
 
     # Display the progress bar or text based on user input
     if self._progress is not None:
